@@ -1,4 +1,5 @@
 from fastapi import FastAPI, HTTPException, Body
+from fastapi.responses import JSONResponse
 from typing import Any
 import hashlib
 import json
@@ -13,7 +14,7 @@ STATE = {}
 
 
 def bad():
-    raise HTTPException(status_code=400, detail={"error": "INVALID_INPUT"})
+    return JSONResponse(status_code=400, content={"error": "INVALID_INPUT"})
 
 
 def is_safe_int(x):
@@ -79,11 +80,11 @@ def normalize_response(r):
 @app.post("/promote")
 async def promote(req: Any = Body(...)):
     if not isinstance(req, dict):
-        bad()
+        return bad()
 
     required_top = ["asOf", "championVersion", "policy", "versions"]
     if any(k not in req for k in required_top):
-        bad()
+        return bad()
 
     asof = parse_ts(req.get("asOf"))
     champ = req.get("championVersion")
@@ -91,7 +92,7 @@ async def promote(req: Any = Body(...)):
     versions = req.get("versions")
 
     if asof is None or not isinstance(champ, str) or not isinstance(policy, dict) or not isinstance(versions, list):
-        bad()
+        return bad()
     if not canonical_version(champ):
         # The contract calls malformed version IDs INVALID_VERSION.
         # This is still a valid JSON request, so return a normal gate response.
@@ -123,10 +124,10 @@ async def promote(req: Any = Body(...)):
 
     # Missing policy is a contract-level invalid input.
     if not policy:
-        bad()
+        return bad()
     if policy_codes:
         # A malformed policy makes the whole request invalid.
-        bad()
+        return bad()
 
     # Replay identity is based on complete request. A previous promotion persists.
     rk = request_key(req)
